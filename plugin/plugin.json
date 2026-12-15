@@ -1,0 +1,12 @@
+{
+  "name": "video-studio",
+  "displayName": "视坊·教程口播V3",
+  "version": "1.0.0",
+  "description": "小红书 & 视频号双平台 AI 视频制作插件：支持 2K 录屏教程、对标网感口播、Web/MG 动效零件、人像网点贴纸、关键词卡点音效、BGM 智能闪避与侧边栏可视化验收台（Windows / macOS 原生跨平台）。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/video 帮我做一期小红书和视频号双平台 AI 实操教程视频",
+    "/video 模式B：用对标视频拆解风格，给我的口播原片做网感包装",
+    "打开视频工坊面板查看项目成片、封面与环境体检"
+  ]
+}
