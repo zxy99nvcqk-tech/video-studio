@@ -83,6 +83,7 @@ function getVideoWorkspaceRoot() {
     if (fs.existsSync(winDefault)) return winDefault;
   } else {
     const macCandidates = [
+      path.join(os.homedir(), "Movies", "Studio"),
       path.join(os.homedir(), "ContentProduction", "VideoProjects"),
       path.join(os.homedir(), "Movies", "VideoProjects"),
     ];
@@ -90,7 +91,217 @@ function getVideoWorkspaceRoot() {
       if (fs.existsSync(c)) return c;
     }
   }
-  return path.join(os.homedir(), "ContentProduction", "VideoProjects");
+  return path.join(os.homedir(), "Movies", "Studio");
+}
+
+function getStudioStageDirs(root) {
+  return {
+    recording: path.join(root, "recording"),
+    editing: path.join(root, "editing"),
+    export: path.join(root, "export"),
+  };
+}
+
+function isStudioLayout(root) {
+  if (!root || !fs.existsSync(root)) return false;
+  const dirs = getStudioStageDirs(root);
+  let count = 0;
+  for (const dir of Object.values(dirs)) {
+    try {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) count += 1;
+    } catch {
+      // ignore
+    }
+  }
+  return count >= 2;
+}
+
+function listDirFilesSafe(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  try {
+    return fs
+      .readdirSync(dirPath, { withFileTypes: true })
+      .filter((d) => d.isFile() && !d.name.startsWith("."))
+      .map((d) => d.name);
+  } catch {
+    return [];
+  }
+}
+
+function listSubdirsSafe(dirPath, skipNames = SKIP_PROJECT_DIRS) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  try {
+    return fs
+      .readdirSync(dirPath, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith(".") && !skipNames.has(d.name))
+      .map((d) => d.name);
+  } catch {
+    return [];
+  }
+}
+
+function hasReleaseFiles(dirPath) {
+  const files = listDirFilesSafe(dirPath);
+  return files.some((name) => {
+    const lower = name.toLowerCase();
+    return (
+      lower.endsWith(".mp4") ||
+      lower.endsWith(".srt") ||
+      lower.endsWith(".md") ||
+      (lower.endsWith(".png") && (name.includes("封面") || lower.includes("cover")))
+    );
+  });
+}
+
+function pickFirstMatch(files, pkgDir, predicates) {
+  for (const pred of predicates) {
+    const hit = files.find(pred);
+    if (hit) return path.join(pkgDir, hit);
+  }
+  return "";
+}
+
+function buildReleaseEntry(pkgDir, name) {
+  const files = listDirFilesSafe(pkgDir);
+  const xhsCoverPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "小红书封面.png",
+    (f) => f.includes("小红书") && /\.png$/i.test(f),
+    (f) => /cover.*xhs.*\.png$/i.test(f),
+  ]);
+  const wcCoverPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "视频号封面.png",
+    (f) => f.includes("视频号") && /\.png$/i.test(f),
+  ]);
+  const wcVideoPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "视频号视频.mp4",
+    (f) => f.includes("视频号") && /\.mp4$/i.test(f),
+  ]);
+  const xhsVideoPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "小红书视频.mp4",
+    (f) => f === "小红书成片.mp4",
+    (f) => f.includes("小红书") && /\.mp4$/i.test(f),
+    (f) => !wcVideoPath && /\.mp4$/i.test(f),
+  ]);
+  const srtPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "字幕.srt",
+    (f) => /\.srt$/i.test(f),
+  ]);
+  const copyPath = pickFirstMatch(files, pkgDir, [
+    (f) => f === "发布文案_小红书与视频号.md",
+    (f) => f === "发布文案_小红书.md",
+    (f) => f.includes("文案") && /\.md$/i.test(f),
+    (f) => /\.md$/i.test(f),
+  ]);
+
+  return {
+    name,
+    dir: pkgDir,
+    xhs_cover_data_uri: xhsCoverPath ? imageToDataUri(xhsCoverPath) : "",
+    wechat_cover_data_uri: wcCoverPath ? imageToDataUri(wcCoverPath) : "",
+    xhs_video: xhsVideoPath ? formatFileMeta(xhsVideoPath) : null,
+    wechat_video: wcVideoPath ? formatFileMeta(wcVideoPath) : null,
+    srt: srtPath ? formatFileMeta(srtPath) : null,
+    copy_path: copyPath || "",
+    copy_markdown: copyPath ? readTextSafe(copyPath, 24000) : "",
+  };
+}
+
+function collectReleaseDirsInExport(expDir) {
+  const dirs = [];
+  if (!expDir || !fs.existsSync(expDir)) return dirs;
+  if (hasReleaseFiles(expDir)) {
+    dirs.push({ name: path.basename(expDir), dir: expDir });
+  }
+  for (const subName of listSubdirsSafe(expDir, new Set())) {
+    const subDir = path.join(expDir, subName);
+    if (subName === "_直接发布") {
+      for (const pkgName of listSubdirsSafe(subDir, new Set())) {
+        dirs.push({ name: pkgName, dir: path.join(subDir, pkgName) });
+      }
+    } else if (hasReleaseFiles(subDir)) {
+      dirs.push({ name: subName, dir: subDir });
+    }
+  }
+  return dirs;
+}
+
+function collectStoryboardsFromDir(dirPath, prefix = "") {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  const allFiles = walkFiles(dirPath, 4);
+  const storyboards = [];
+  for (const f of allFiles) {
+    const bn = path.basename(f).toLowerCase();
+    if (!bn.endsWith(".json")) continue;
+    if (!bn.includes("storyboard") && !bn.includes("_final")) continue;
+    const cfg = readJsonSafe(f);
+    if (!cfg || !Array.isArray(cfg.shots)) continue;
+
+    const shots = cfg.shots;
+    const hasOverlays = shots.some(
+      (s) =>
+        (Array.isArray(s.overlays) && s.overlays.length > 0) ||
+        (Array.isArray(s.visual_beats) &&
+          s.visual_beats.some((b) => Array.isArray(b.overlays) && b.overlays.length > 0))
+    );
+    const hasExternalClip = shots.some(
+      (s) =>
+        s.type === "external_clip" ||
+        (Array.isArray(s.visual_beats) && s.visual_beats.some((b) => b.type === "external_clip"))
+    );
+    const hasKeywordSfx = shots.some(
+      (s) =>
+        Boolean(
+          s.keyword_sfx ||
+            s.auto_keyword_sfx ||
+            (Array.isArray(s.sfx_events) && s.sfx_events.length)
+        )
+    );
+
+    const outDir = path.resolve(path.dirname(f), cfg.output_dir || "output_ep02");
+    const qaJsonPath = path.join(outDir, "qa", "qa_precheck.json");
+    const qaSheetPath = path.join(outDir, "qa", "qa_sheet_01.png");
+    const qaWechatPath = path.join(outDir, "qa", "qa_wechat_9x16.png");
+    const rel = path.relative(dirPath, f);
+
+    storyboards.push({
+      name: path.basename(f),
+      rel_path: prefix ? path.join(prefix, rel) : rel,
+      config_path: f,
+      project_title: cfg.project_name || path.basename(f, ".json"),
+      shot_count: shots.length,
+      ducking: cfg.bgm ? cfg.bgm.ducking !== false : false,
+      has_overlays: hasOverlays,
+      has_external_clip: hasExternalClip,
+      has_keyword_sfx: hasKeywordSfx,
+      qa_report: readJsonSafe(qaJsonPath),
+      qa_sheet_uri: imageToDataUri(qaSheetPath),
+      qa_wechat_uri: imageToDataUri(qaWechatPath),
+    });
+  }
+  return storyboards;
+}
+
+function collectRawAssetsFromDir(dirPath, prefix = "", limit = 40) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  const allFiles = walkFiles(dirPath, 4);
+  return allFiles
+    .filter((f) => {
+      if (f.includes("_直接发布") || f.includes("clips_16x9") || f.includes("clips_9x16")) {
+        return false;
+      }
+      return /\.(mp4|mov|mkv|webm|wav|html)$/i.test(f);
+    })
+    .slice(0, limit)
+    .map((f) => {
+      const rel = path.relative(dirPath, f);
+      return {
+        name: path.basename(f),
+        rel_path: prefix ? path.join(prefix, rel) : rel,
+        path: f,
+        ext: path.extname(f).toLowerCase(),
+        ...formatFileMeta(f),
+      };
+    });
 }
 
 const SCRIPTS_DIR = resolveScriptsDir();
@@ -220,6 +431,102 @@ const SKIP_PROJECT_DIRS = new Set(["tools", "00_voice_profile", "node_modules", 
 function collectProjects() {
   const root = getVideoWorkspaceRoot();
   if (!fs.existsSync(root)) return [];
+
+  if (isStudioLayout(root)) {
+    const stageDirs = getStudioStageDirs(root);
+    const names = new Set();
+    for (const dir of Object.values(stageDirs)) {
+      for (const name of listSubdirsSafe(dir)) {
+        names.add(name);
+      }
+    }
+
+    const projects = [];
+    for (const name of names) {
+      const recDir = path.join(stageDirs.recording, name);
+      const editDir = path.join(stageDirs.editing, name);
+      const expDir = path.join(stageDirs.export, name);
+
+      const seenReleaseDirs = new Set();
+      let releaseCount = 0;
+      for (const entry of collectReleaseDirsInExport(expDir)) {
+        if (!seenReleaseDirs.has(entry.dir)) {
+          seenReleaseDirs.add(entry.dir);
+          releaseCount += 1;
+        }
+      }
+      for (const rp of findDirectReleaseDirs(editDir)) {
+        for (const pkgName of listSubdirsSafe(rp, new Set())) {
+          const pkgDir = path.join(rp, pkgName);
+          if (!seenReleaseDirs.has(pkgDir)) {
+            seenReleaseDirs.add(pkgDir);
+            releaseCount += 1;
+          }
+        }
+      }
+
+      const workFiles = [...walkFiles(recDir, 3), ...walkFiles(editDir, 3)];
+      const storyboardCount = workFiles.filter((f) => {
+        const bn = path.basename(f).toLowerCase();
+        return bn.endsWith(".json") && (bn.includes("storyboard") || bn.includes("_final"));
+      }).length;
+      const videoCount = workFiles.filter(
+        (f) => /\.(mp4|mov|mkv|webm)$/i.test(f) && !f.includes("_直接发布")
+      ).length;
+
+      let mtimeMs = 0;
+      let primaryPath = editDir;
+      if (!fs.existsSync(primaryPath)) primaryPath = expDir;
+      if (!fs.existsSync(primaryPath)) primaryPath = recDir;
+      for (const d of [recDir, editDir, expDir]) {
+        if (!fs.existsSync(d)) continue;
+        try {
+          mtimeMs = Math.max(mtimeMs, fs.statSync(d).mtimeMs);
+        } catch {
+          // ignore
+        }
+      }
+
+      projects.push({
+        name,
+        path: primaryPath,
+        release_count: releaseCount,
+        storyboard_count: storyboardCount,
+        video_count: videoCount,
+        mtime_ms: mtimeMs,
+      });
+    }
+
+    const looseVideos = listDirFilesSafe(stageDirs.recording).filter((f) =>
+      /\.(mp4|mov|mkv|webm)$/i.test(f)
+    );
+    if (looseVideos.length > 0) {
+      let mtimeMs = 0;
+      for (const f of looseVideos) {
+        try {
+          mtimeMs = Math.max(mtimeMs, fs.statSync(path.join(stageDirs.recording, f)).mtimeMs);
+        } catch {
+          // ignore
+        }
+      }
+      projects.push({
+        name: "_未分组素材",
+        path: stageDirs.recording,
+        release_count: 0,
+        storyboard_count: 0,
+        video_count: looseVideos.length,
+        mtime_ms: mtimeMs,
+      });
+    }
+
+    projects.sort((a, b) => {
+      if (b.release_count !== a.release_count) return b.release_count - a.release_count;
+      if (b.storyboard_count !== a.storyboard_count) return b.storyboard_count - a.storyboard_count;
+      return b.mtime_ms - a.mtime_ms;
+    });
+    return projects;
+  }
+
   const projects = [];
   let entries = [];
   try {
@@ -312,12 +619,15 @@ function collectHealth() {
     hasRembg = false;
   }
 
+  const studioLayout = isStudioLayout(workspaceRoot);
   return {
     ...diag,
     python_bin: PYTHON_BIN,
     scripts_dir: SCRIPTS_DIR,
     workspace_root: workspaceRoot,
     workspace_exists: fs.existsSync(workspaceRoot),
+    studio_layout: studioLayout,
+    ...(studioLayout ? { studio_dirs: getStudioStageDirs(workspaceRoot) } : {}),
     cutout_backend: IS_MACOS
       ? "apple_vision_or_rembg"
       : hasRembg
@@ -329,8 +639,95 @@ function collectHealth() {
 
 function loadProjectDetail(projectName) {
   const root = getVideoWorkspaceRoot();
+  if (!projectName) {
+    return { error: "未指定项目名称" };
+  }
+
+  if (isStudioLayout(root)) {
+    const stageDirs = getStudioStageDirs(root);
+    if (projectName === "_未分组素材") {
+      const rawAssets = listDirFilesSafe(stageDirs.recording)
+        .filter((name) => /\.(mp4|mov|mkv|webm|wav)$/i.test(name))
+        .slice(0, 40)
+        .map((name) => {
+          const full = path.join(stageDirs.recording, name);
+          return {
+            name,
+            rel_path: path.join("recording", name),
+            path: full,
+            ext: path.extname(full).toLowerCase(),
+            ...formatFileMeta(full),
+          };
+        });
+      return {
+        project: {
+          name: projectName,
+          path: stageDirs.recording,
+          studio_dirs: stageDirs,
+        },
+        releases: [],
+        storyboards: [],
+        raw_assets: rawAssets,
+      };
+    }
+
+    const recDir = path.join(stageDirs.recording, projectName);
+    const editDir = path.join(stageDirs.editing, projectName);
+    const expDir = path.join(stageDirs.export, projectName);
+    if (!fs.existsSync(recDir) && !fs.existsSync(editDir) && !fs.existsSync(expDir)) {
+      return { error: `未找到项目目录: ${projectName}` };
+    }
+
+    const releases = [];
+    const seenDirs = new Set();
+    for (const entry of collectReleaseDirsInExport(expDir)) {
+      if (seenDirs.has(entry.dir)) continue;
+      seenDirs.add(entry.dir);
+      releases.push(buildReleaseEntry(entry.dir, entry.name));
+    }
+    for (const rp of findDirectReleaseDirs(editDir)) {
+      for (const pkgName of listSubdirsSafe(rp, new Set())) {
+        const pkgDir = path.join(rp, pkgName);
+        if (seenDirs.has(pkgDir)) continue;
+        seenDirs.add(pkgDir);
+        releases.push(buildReleaseEntry(pkgDir, pkgName));
+      }
+    }
+    releases.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+
+    const storyboards = [
+      ...collectStoryboardsFromDir(editDir, "editing"),
+      ...collectStoryboardsFromDir(recDir, "recording"),
+    ];
+    storyboards.sort((a, b) => a.name.localeCompare(b.name));
+
+    const rawAssets = [
+      ...collectRawAssetsFromDir(recDir, "recording", 40),
+      ...collectRawAssetsFromDir(editDir, "editing", 40),
+    ].slice(0, 40);
+
+    let primaryPath = editDir;
+    if (!fs.existsSync(primaryPath)) primaryPath = expDir;
+    if (!fs.existsSync(primaryPath)) primaryPath = recDir;
+
+    return {
+      project: {
+        name: projectName,
+        path: primaryPath,
+        studio_dirs: {
+          recording: recDir,
+          editing: editDir,
+          export: expDir,
+        },
+      },
+      releases,
+      storyboards,
+      raw_assets: rawAssets,
+    };
+  }
+
   const projPath = path.join(root, projectName);
-  if (!projectName || !fs.existsSync(projPath)) {
+  if (!fs.existsSync(projPath)) {
     return { error: `未找到项目目录: ${projPath}` };
   }
 
@@ -343,91 +740,15 @@ function loadProjectDetail(projectName) {
       subDirs = [];
     }
     for (const sub of subDirs) {
-      const pkgDir = path.join(rp, sub.name);
-      const xhsCoverPath = path.join(pkgDir, "小红书封面.png");
-      const wcCoverPath = path.join(pkgDir, "视频号封面.png");
-      const xhsVideoPath = path.join(pkgDir, "小红书视频.mp4");
-      const wcVideoPath = path.join(pkgDir, "视频号视频.mp4");
-      const srtPath = path.join(pkgDir, "字幕.srt");
-      const copyPath = path.join(pkgDir, "发布文案_小红书与视频号.md");
-
-      releases.push({
-        name: sub.name,
-        dir: pkgDir,
-        xhs_cover_data_uri: imageToDataUri(xhsCoverPath),
-        wechat_cover_data_uri: imageToDataUri(wcCoverPath),
-        xhs_video: formatFileMeta(xhsVideoPath),
-        wechat_video: formatFileMeta(wcVideoPath),
-        srt: formatFileMeta(srtPath),
-        copy_path: fs.existsSync(copyPath) ? copyPath : "",
-        copy_markdown: readTextSafe(copyPath, 24000),
-      });
+      releases.push(buildReleaseEntry(path.join(rp, sub.name), sub.name));
     }
   }
   releases.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 
-  const allFiles = walkFiles(projPath, 4);
-  const storyboards = [];
-  for (const f of allFiles) {
-    const bn = path.basename(f).toLowerCase();
-    if (!bn.endsWith(".json")) continue;
-    if (!bn.includes("storyboard") && !bn.includes("_final")) continue;
-    const cfg = readJsonSafe(f);
-    if (!cfg || !Array.isArray(cfg.shots)) continue;
-
-    const shots = cfg.shots;
-    const hasOverlays = shots.some(
-      (s) =>
-        (Array.isArray(s.overlays) && s.overlays.length > 0) ||
-        (Array.isArray(s.visual_beats) &&
-          s.visual_beats.some((b) => Array.isArray(b.overlays) && b.overlays.length > 0))
-    );
-    const hasExternalClip = shots.some(
-      (s) =>
-        s.type === "external_clip" ||
-        (Array.isArray(s.visual_beats) && s.visual_beats.some((b) => b.type === "external_clip"))
-    );
-    const hasKeywordSfx = shots.some(
-      (s) => Boolean(s.keyword_sfx || s.auto_keyword_sfx || (Array.isArray(s.sfx_events) && s.sfx_events.length))
-    );
-
-    const outDir = path.resolve(path.dirname(f), cfg.output_dir || "output_ep02");
-    const qaJsonPath = path.join(outDir, "qa", "qa_precheck.json");
-    const qaSheetPath = path.join(outDir, "qa", "qa_sheet_01.png");
-    const qaWechatPath = path.join(outDir, "qa", "qa_wechat_9x16.png");
-
-    storyboards.push({
-      name: path.basename(f),
-      rel_path: path.relative(projPath, f),
-      config_path: f,
-      project_title: cfg.project_name || path.basename(f, ".json"),
-      shot_count: shots.length,
-      ducking: cfg.bgm ? cfg.bgm.ducking !== false : false,
-      has_overlays: hasOverlays,
-      has_external_clip: hasExternalClip,
-      has_keyword_sfx: hasKeywordSfx,
-      qa_report: readJsonSafe(qaJsonPath),
-      qa_sheet_uri: imageToDataUri(qaSheetPath),
-      qa_wechat_uri: imageToDataUri(qaWechatPath),
-    });
-  }
+  const storyboards = collectStoryboardsFromDir(projPath);
   storyboards.sort((a, b) => a.name.localeCompare(b.name));
 
-  const rawAssets = allFiles
-    .filter((f) => {
-      if (f.includes("_直接发布") || f.includes("clips_16x9") || f.includes("clips_9x16")) {
-        return false;
-      }
-      return /\.(mp4|mov|mkv|webm|wav|html)$/i.test(f);
-    })
-    .slice(0, 40)
-    .map((f) => ({
-      name: path.basename(f),
-      rel_path: path.relative(projPath, f),
-      path: f,
-      ext: path.extname(f).toLowerCase(),
-      ...formatFileMeta(f),
-    }));
+  const rawAssets = collectRawAssetsFromDir(projPath, "", 40);
 
   return {
     project: {
@@ -488,7 +809,7 @@ registerAppTool(
   {
     title: "视坊·教程口播V3",
     description:
-      "打开「视坊·教程口播V3」可视化面板：浏览 _直接发布 双平台封面与文案、运行分镜 QA 预检、生成人像网点贴纸及查看跨平台环境体检。",
+      "打开「视坊·教程口播V3」可视化面板：浏览 export / _直接发布 成品封面与文案、运行分镜 QA 预检、生成人像网点贴纸及查看跨平台环境体检。",
     inputSchema: {
       project: z.string().optional().describe("Optional project folder name to focus"),
       tab: z
@@ -562,7 +883,7 @@ registerAppTool(
   "app_get_project_detail",
   {
     title: "Get Video Project Detail",
-    description: "Load _直接发布 packages, storyboards, QA precheck results, and raw assets for a project.",
+    description: "Load export / _直接发布 packages, storyboards, QA precheck results, and raw assets for a project.",
     inputSchema: {
       project_name: z.string(),
     },

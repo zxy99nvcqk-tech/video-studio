@@ -99,7 +99,7 @@ const html = `<!DOCTYPE html>
 
     <main class="workspace">
       <div class="tabs">
-        <button class="tab-btn active" type="button" data-tab="releases">_直接发布 成品</button>
+        <button class="tab-btn active" type="button" data-tab="releases">成品 (export / _直接发布)</button>
         <button class="tab-btn" type="button" data-tab="storyboards">分镜 &amp; QA 预检</button>
         <button class="tab-btn" type="button" data-tab="sticker">人像网点贴纸</button>
         <button class="tab-btn" type="button" data-tab="env">环境与 Mac 迁移</button>

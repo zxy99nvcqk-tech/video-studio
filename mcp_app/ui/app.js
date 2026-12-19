@@ -146,7 +146,7 @@ function renderProjectsSidebar() {
   if (!host) return;
   if (!state.projects.length) {
     host.innerHTML =
-      '<div style="color:var(--color-text-secondary,#9db3ae);font-size:12px;">未扫描到项目文件夹。请确认工作区路径下存在视频项目目录。</div>';
+      '<div style="color:var(--color-text-secondary,#9db3ae);font-size:12px;">未扫描到项目文件夹。请确认工作区路径（如 <code>recording / editing / export</code>）下存在视频项目目录。</div>';
     return;
   }
   host.innerHTML = state.projects
@@ -172,7 +172,7 @@ function renderProjectsSidebar() {
 function renderReleasesTab(detail) {
   const releases = detail?.releases || [];
   if (!releases.length) {
-    return '<div class="card">当前项目暂未找到 <code>_直接发布</code> 成品目录。可在「分镜工程 &amp; QA 预检」查看草稿或用上方 <code>/video</code> 发起制作。</div>';
+    return '<div class="card">当前项目暂未找到 <code>export / _直接发布</code> 成品目录。可在「分镜工程 &amp; QA 预检」查看草稿或用上方 <code>/video</code> 发起制作。</div>';
   }
   return `<div class="card-list">${releases
     .map((r, idx) => {

@@ -39,7 +39,9 @@ python3 ~/.gemini/config/skills/xiaohongshu-promo-studio/scripts/platform_utils.
 
 | 逻辑角色 | Windows 默认位置 | macOS 推荐位置 | 便携最佳实践 |
 | :--- | :--- | :--- | :--- |
-| 视频制作主区 | `F:\_内容生产\_视频制作\<项目名>\` | `~/ContentProduction/VideoProjects/<项目名>/` | 把原始录屏、Clean WAV、BGM 放在项目子目录内 |
+| 视频原始素材 | `F:\_内容生产\_视频制作\<项目名>\` | `~/Movies/Studio/recording/<名字+时间>/`（严禁放进 `Projects`） | 录屏、相机素材、下载原料按剧集/主题建子目录 |
+| 剪辑中的视频 | `F:\_内容生产\_视频制作\<项目名>\` | `~/Movies/Studio/editing/<名字+时间>/`（完工移 `export`） | `storyboard.json`、Clean WAV、BGM、中间渲染与 QA 预览 |
+| 成品视频(待发布) | `F:\_内容生产\_视频制作\<项目名>\_直接发布\` | `~/Movies/Studio/export/<名字+时间>/`（发布后移群晖并清理本地源） | 双平台或单小红书成品包（成片、封面、字幕、文案） |
 | `storyboard.json` 路径 | — | — | **尽量全部使用相对路径**（如 `"source_video": "raw/demo.mp4"`、`"audio_file": "clean_wav/S02.wav"`、`"path": "assets/bgm.mp3"`） |
 | 产品代码运行区 | `D:\workbuddy运行环境\` / `F:\_产品制作\` | `~/Workspaces/` | 保持“视频归视频区、代码归工作区”，不在代码仓库里堆渲染成品 |
 

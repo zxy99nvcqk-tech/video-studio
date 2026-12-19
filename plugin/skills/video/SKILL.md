@@ -8,7 +8,7 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
 本插件整合了 **「真人温度口播 + ChatCut 0 积分精修母带 + 代码控制弹性推镜/动效卡点 + 双平台差异化封面与 2026 合规文案 + 侧边栏可视化验收台」**，原生兼容 **Windows 与 macOS**。
 
 > **配套面板与参考手册**：
-> - **可视化控制面板**：随时调用 MCP 工具 **`open_video_studio()`**（或在左侧栏/辅屏 `+` 菜单点击「视频工坊」）预览 `_直接发布` 双封面与文案、运行分镜 QA 预检、制作人像网点贴纸与环境体检。
+> - **可视化控制面板**：随时调用 MCP 工具 **`open_video_studio()`**（或在左侧栏/辅屏 `+` 菜单点击「视频工坊」）预览 `export` / `_直接发布` 封面与文案、运行分镜 QA 预检、制作人像网点贴纸与环境体检。
 > - 音视频工艺、ChatCut 剪口癖与 v3.0 引擎参数：[references/workflow_playbook.md](./references/workflow_playbook.md)
 > - 网感口播对标复刻 & Vibe Motion 动效零件组合拳：[references/motion_and_talking_head.md](./references/motion_and_talking_head.md)
 > - 2026 平台合规新规与文案模板：[references/copywriting_compliance.md](./references/copywriting_compliance.md)
@@ -35,9 +35,16 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
 2. **双平台差异化标准**：
    - **小红书**：推荐 `16:9`（`1920×1080`, `30fps`）+ 独立 `3:4` 竖版大字封面（`1242×1660` PNG），单条推荐 2 分钟+ 中长教程；
    - **微信视频号**：`9:16` 三段式竖屏（`1080×1920`, `30fps`）+ 风格显著区隔的独立 `6:7` 封面（`1080×1260` PNG）。
-3. **归档规范（`_直接发布`）**：
-   - Windows 统一落盘于 `F:\_内容生产\_视频制作\<项目名>\_直接发布\<项目>_第XX篇_<主题>_<YYYYMMDD>\`（macOS 同步为 `~/ContentProduction/VideoProjects/<项目名>/_直接发布/...`），与业务代码运行工作区解耦；
-   - 每个目录必含：`小红书封面.png`、`小红书视频.mp4`、`视频号封面.png`、`视频号视频.mp4`、`字幕.srt`、`发布文案_小红书与视频号.md`。
+3. **归档规范（macOS `~/Movies/Studio` 三段式“剪辑间” / Windows `_直接发布`）**：
+   - **macOS 默认三段式规范**（**严禁将原始视频、剪辑工程或导出成片放进 `Projects/`**）：
+     - **视频原始素材**：`~/Movies/Studio/recording/<名字+时间>/`（录屏、相机素材、下载原料，按剧集/主题建子目录）
+     - **剪辑中的视频**：`~/Movies/Studio/editing/<名字+时间>/`（`storyboard.json`、`clean_wav/`、中间渲染与 QA 预览，完工即移交 `export`）
+     - **成品视频（待发布）**：`~/Movies/Studio/export/<名字+时间>/`（发布后尽快整包移群晖并清理本地源）
+   - **Windows 兼容规范**：落盘于 `F:\_内容生产\_视频制作\<项目名>\_直接发布\<项目>_第XX篇_<主题>_<YYYYMMDD>\`，与业务代码运行工作区解耦。
+   - **成品包文件**：
+     - 双平台：`小红书封面.png`、`小红书视频.mp4`、`视频号封面.png`、`视频号视频.mp4`、`字幕.srt`、`发布文案_小红书与视频号.md`；
+     - 单小红书短视频：`小红书视频.mp4`（或 `小红书成片.mp4`）、`小红书封面.png`、`字幕.srt`、`发布文案_小红书.md`。
+   - **Python 环境提示**：macOS 命令行运行脚本时优先使用 `VIDEO_STUDIO_PYTHON`（`/Users/qingfeng/Projects/cloud-ok/_工具制作/content-factory/.venv/bin/python3`），避免系统默认 Python 缺少 `Pillow`。
 
 ---
 
@@ -56,4 +63,4 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
    - 运行 `scripts/render_covers.py` 生成区隔封面（严禁二维码与绝对化违禁词），按最终成片精确秒数写入 `📌 00:00` 章节目录。
 6. **峰值帧 5 项红线 + 全片验片 + 归档与面板联动**：
    - 自检文字溢出/元素相撞/贴纸挡脸挡 UI/空白帧/露黑边；导出含原音轨 `480p` 审片副本并用 `read_file` 从头听看一遍；
-   - 归档至 `_直接发布\` 后，调用 **`open_video_studio(project="<项目名>", tab="releases")`** 在右侧辅屏刷新呈现给用户验收。
+   - 归档至 `~/Movies/Studio/export/<名字+时间>/`（Windows 为 `_直接发布\`）后，调用 **`open_video_studio(project="<项目名>", tab="releases")`** 在右侧辅屏刷新呈现给用户验收。

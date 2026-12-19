@@ -6,7 +6,7 @@
         "${PLUGIN_ROOT}/mcp_app/dist/server.cjs"
       ],
       "env": {
-        "VIDEO_WORKSPACE_ROOT": "/Users/qingfeng/Projects/cloud-ok/_内容生产/_视频制作",
+        "VIDEO_WORKSPACE_ROOT": "/Users/qingfeng/Movies/Studio",
         "VIDEO_STUDIO_PYTHON": "/Users/qingfeng/Projects/cloud-ok/_工具制作/content-factory/.venv/bin/python3"
       }
     }
