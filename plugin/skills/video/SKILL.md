@@ -9,6 +9,7 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
 
 > **配套面板与参考手册**：
 > - **可视化控制面板**：随时调用 MCP 工具 **`open_video_studio()`**（或在左侧栏/辅屏 `+` 菜单点击「视频工坊」）预览 `export` / `_直接发布` 封面与文案、运行分镜 QA 预检、制作人像网点贴纸与环境体检。
+> - **小红书「工具书型」默认风格基准（图文 & 视频必读）**：[references/xhs_reference_style.md](./references/xhs_reference_style.md)
 > - 音视频工艺、ChatCut 剪口癖与 v3.0 引擎参数：[references/workflow_playbook.md](./references/workflow_playbook.md)
 > - 网感口播对标复刻 & Vibe Motion 动效零件组合拳：[references/motion_and_talking_head.md](./references/motion_and_talking_head.md)
 > - 2026 平台合规新规与文案模板：[references/copywriting_compliance.md](./references/copywriting_compliance.md)
@@ -23,8 +24,8 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
 ## 入口路由（按用户意图立即执行）
 
 - **只看面板 / 看成片 / 跑体检**（“打开视频工坊 / 看视频面板”）：直接调用 `open_video_studio()` 在右侧辅屏打开可视化面板。
-- **模式 A：2K 录屏实操双平台教程（主力）**（小红书 `16:9` + 视频号 `9:16` 三段式）：按下方标准 6 步工作流推进。
-- **模式 B：网感口播 & 对标风格复刻**：读取 [references/motion_and_talking_head.md](./references/motion_and_talking_head.md)，先喂对标视频拆规则 → 出《视觉编排表》确认 → A/B-roll 交替 + `overlays` + `keyword_sfx` 毫秒卡点渲染。
+- **模式 A：工具书型实操教程（小红书默认主力）**：先读 [references/xhs_reference_style.md](./references/xhs_reference_style.md)，纯录屏不露脸 + 底部居中白字黑边字幕（`subtitle_style: "outline"`）+ 开头 0–30s 先给成品结果再切对比数据卡 + 每 10–20s 画面交替 + 结尾数字表收口（干货讲完即走，无点赞关注三连）；可同步输出微信视频号 `9:16` 三段式。
+- **模式 B：网感口播 & 对标风格复刻（仅用户明确指定时启用）**：读取 [references/motion_and_talking_head.md](./references/motion_and_talking_head.md)，先喂对标视频拆规则 → 出《视觉编排表》确认 → A/B-roll 交替 + `overlays` + `keyword_sfx` 毫秒卡点渲染。
 - **模式 C：动效零件组合拳**：用 ChatCut MG 或 HyperFrames（优先 2D Canvas）单独生成 3 秒痛点钩子 / VS 对比卡 / 流程动画 MP4，再以 `"type": "external_clip"` 嵌回主 `storyboard.json`。
 
 ---
@@ -32,9 +33,12 @@ description: 小红书与微信视频号 AI/软件产品实操宣发视频工坊
 ## 核心交付契约（每次启动前核对）
 
 1. **账号定位铁律（AI 博主为主，落地领域为辅）**：始终坚持 **「AI 领域实操与工具教程博主」**（如“老张用 AI”）口吻，垂类场景仅作为落地演示案例；标题、正文与标签配比（4–5 个 AI 主赛道词置前 + 最多 1–2 个场景词置后）严格遵守 [references/copywriting_compliance.md](./references/copywriting_compliance.md)。
-2. **双平台差异化标准**：
-   - **小红书**：推荐 `16:9`（`1920×1080`, `30fps`）+ 独立 `3:4` 竖版大字封面（`1242×1660` PNG），单条推荐 2 分钟+ 中长教程；
-   - **微信视频号**：`9:16` 三段式竖屏（`1080×1920`, `30fps`）+ 风格显著区隔的独立 `6:7` 封面（`1080×1260` PNG）。
+2. **小红书默认「工具书型」与双平台差异化标准**：
+   - **小红书（默认严格执行 [xhs_reference_style.md](./references/xhs_reference_style.md)）**：
+     - 标题约 `22` 字三段式（`工具/对象 + 收益/动作 + 教程/攻略`），工具名保留英文，少问句直给结果，无花哨符号；
+     - 封面固定 **黑/深灰底（键盘/代码暗纹或真实界面截图）+ 居中工具 Logo + 3–4 行白主/绿强调/红橙对比大字**；**无人脸、无箭头、无红框、无圆圈、无卖点爆炸贴**；
+     - 视频纯电脑录屏不露脸（手机测试仅露手）、全片 **底部居中白字黑边字幕**（`subtitle_style: "outline"`）、开头 `0–30s` 先给成品结果再切对比数据卡、每 `10–20s` 录屏与文字卡交替（对比卡占 `2–3` 屏）、结尾数字表收口并干货讲完就走（无点赞关注/三连/片尾模板）；时长服从步骤完整度（3 分钟内短教程或 8–20 分钟中长攻略均可）；
+   - **微信视频号**：`9:16` 三段式竖屏（`1080×1920`, `30fps`）+ 风格显著区隔的独立 `6:7` 封面（`1080×1260` PNG，浅暖米白笔记体）。
 3. **归档规范（macOS `~/Movies/Studio` 三段式“剪辑间” / Windows `_直接发布`）**：
    - **macOS 默认三段式规范**（**严禁将原始视频、剪辑工程或导出成片放进 `Projects/`**）：
      - **视频原始素材**：`~/Movies/Studio/recording/<名字+时间>/`（录屏、相机素材、下载原料，按剧集/主题建子目录）

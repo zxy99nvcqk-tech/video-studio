@@ -40,8 +40,10 @@
    - 动效：`1.00x -> 1.06x` 全程三次贝塞尔柔缓微推，严禁中途急推把字裁出画外；
    - 音效：切入后 `0.08s` 触发 `-21dB` 柔和过滤白噪翻页 `whoosh`（可通过 `"sfx"` 或 `"sfx_events"` 自定义）。
 4. **聚光灯（`spotlight`）、动态多镜（`visual_beats`）与外部动效零件（`external_clip`）**：
+   - **小红书工具书型默认节奏**（详见 [xhs_reference_style.md](./xhs_reference_style.md)）：纯电脑录屏为主，每 `10–20s` 交替简洁文字卡；开头 `0–30s` 先展示成品结果再切 `1` 屏对比数据卡；全片对比数据卡控制在 `2–3` 屏，结尾回到总结数字表卡片直接收尾（无点赞关注/三连/片尾模板）；
+   - **字幕样式选项（`subtitle_style`）**：在 `storyboard.json` 根级配置 `"subtitle_style": "outline"` 可启用工具书型 **底部居中白字黑边口播字幕**（无厚重底框，关键词默认绿色 `#4ADE80` 高亮，黑色描边清晰防糊）；不传或设为 `"box"` 时沿用原版深墨绿底框字幕，保持历史工程 100% 兼容；
    - 静态重要数据图用 `spotlight`：`rgba(0,0,0,112)` 压暗周围 + 橙色双层发光圆角框 + 顶部橙底白字胶囊标签 + 三段式缓动放大；
-   - 同一段语音中涉及多个画面变化时，拆分成多个 `visual_beats`（支持 `video`、`spotlight`、`external_clip` 混编，建议每 `2.0–3.5s` 产生一次视觉变化）；
+   - 网感口播模式（仅用户明确指定模式 B 时启用）可将同一段语音拆分成多个 `visual_beats`（支持 `video`、`spotlight`、`external_clip` 混编，每 `2.0–3.5s` 产生一次视觉变化）；
    - 若引入 HyperFrames 或 ChatCut MG 生成的独立动效片头/B-roll，可在 shot 或 beat 中配置 `"type": "external_clip"`：
      ```json
      {

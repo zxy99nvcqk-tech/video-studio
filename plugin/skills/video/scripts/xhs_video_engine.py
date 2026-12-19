@@ -355,6 +355,7 @@ def build_subtitle_overlay(
     keywords: list[str] | None = None,
     bottom_margin: int = 44,
     font_size: int = 46,
+    style: str = "box",
 ) -> tuple[Image.Image, tuple[int, int]] | None:
     if not text.strip():
         return None
@@ -362,6 +363,9 @@ def build_subtitle_overlay(
     dummy = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d_dummy = ImageDraw.Draw(dummy)
     font = load_font(font_size)
+    norm_style = (style or "box").strip().lower()
+    is_outline = norm_style == "outline"
+    stroke_w = 5 if is_outline else 0
 
     max_w = int(fw * 0.90)
     lines: list[str] = []
@@ -369,7 +373,7 @@ def build_subtitle_overlay(
     tokens = re.findall(r"[A-Za-z0-9._-]+|\s+|.", text.strip())
     for tk in tokens:
         test = cur + tk
-        if d_dummy.textbbox((0, 0), test, font=font)[2] <= max_w:
+        if d_dummy.textbbox((0, 0), test, font=font, stroke_width=stroke_w)[2] <= max_w:
             cur = test
         else:
             if cur.strip():
@@ -380,13 +384,14 @@ def build_subtitle_overlay(
     if len(lines) > 2:
         lines = [lines[0], "".join(lines[1:])[:22] + "…"]
 
-    line_heights, line_widths = [], []
+    line_heights, line_widths, line_y_offsets = [], [], []
     for ln in lines:
-        bb = d_dummy.textbbox((0, 0), ln, font=font)
+        bb = d_dummy.textbbox((0, 0), ln, font=font, stroke_width=stroke_w)
         line_widths.append(bb[2] - bb[0])
         line_heights.append(bb[3] - bb[1])
+        line_y_offsets.append(bb[1])
 
-    pad_x, pad_y, line_gap = 34, 16, 10
+    pad_x, pad_y, line_gap = (18, 12, 12) if is_outline else (34, 16, 10)
     box_w = max(line_widths) + pad_x * 2
     box_h = sum(line_heights) + line_gap * (len(lines) - 1) + pad_y * 2
     bx0 = (fw - box_w) // 2
@@ -394,31 +399,48 @@ def build_subtitle_overlay(
 
     strip = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(strip)
-    draw.rounded_rectangle(
-        [0, 0, box_w - 1, box_h - 1],
-        radius=16,
-        fill=(10, 18, 17, 230),
-        outline=(255, 212, 59, 64),
-        width=2,
-    )
+    if not is_outline:
+        draw.rounded_rectangle(
+            [0, 0, box_w - 1, box_h - 1],
+            radius=16,
+            fill=(10, 18, 17, 230),
+            outline=(255, 212, 59, 64),
+            width=2,
+        )
 
     kws = sorted([k for k in (keywords or []) if k], key=len, reverse=True)
+    main_fill = (255, 255, 255, 255) if is_outline else (248, 250, 252, 255)
+    kw_fill = (74, 222, 128, 255) if is_outline else (255, 212, 59, 255)
+    stroke_fill = (0, 0, 0, 255)
+
     y_cursor = pad_y
     for idx, ln in enumerate(lines):
         lw = line_widths[idx]
         x_cursor = (box_w - lw) // 2
+        y_draw = (y_cursor - line_y_offsets[idx]) if is_outline else (y_cursor - 2)
         matched_kw = next((kw for kw in kws if kw in ln), None)
         if matched_kw:
             parts = ln.split(matched_kw)
             for p_i, part in enumerate(parts):
                 if part:
-                    draw.text((x_cursor, y_cursor - 2), part, font=font, fill=(248, 250, 252, 255))
-                    x_cursor += draw.textbbox((0, 0), part, font=font)[2]
+                    if is_outline:
+                        draw.text((x_cursor, y_draw), part, font=font, fill=main_fill, stroke_width=stroke_w, stroke_fill=stroke_fill)
+                        x_cursor += int(round(draw.textlength(part, font=font)))
+                    else:
+                        draw.text((x_cursor, y_draw), part, font=font, fill=main_fill)
+                        x_cursor += draw.textbbox((0, 0), part, font=font)[2]
                 if p_i < len(parts) - 1:
-                    draw.text((x_cursor, y_cursor - 2), matched_kw, font=font, fill=(255, 212, 59, 255))
-                    x_cursor += draw.textbbox((0, 0), matched_kw, font=font)[2]
+                    if is_outline:
+                        draw.text((x_cursor, y_draw), matched_kw, font=font, fill=kw_fill, stroke_width=stroke_w, stroke_fill=stroke_fill)
+                        x_cursor += int(round(draw.textlength(matched_kw, font=font)))
+                    else:
+                        draw.text((x_cursor, y_draw), matched_kw, font=font, fill=kw_fill)
+                        x_cursor += draw.textbbox((0, 0), matched_kw, font=font)[2]
         else:
-            draw.text((x_cursor, y_cursor - 2), ln, font=font, fill=(248, 250, 252, 255))
+            if is_outline:
+                draw.text((x_cursor, y_draw), ln, font=font, fill=main_fill, stroke_width=stroke_w, stroke_fill=stroke_fill)
+            else:
+                draw.text((x_cursor, y_draw), ln, font=font, fill=main_fill)
         y_cursor += line_heights[idx] + line_gap
 
     return strip, (bx0, by0)
@@ -1399,7 +1421,8 @@ def mode_preview(cfg: dict[str, Any], cfg_dir: Path, out_dir: Path) -> None:
                 else:
                     sample_txt = ""
                 if sample_txt:
-                    sub = build_subtitle_overlay((1920, 1080), sample_txt, shot.get("highlight_keywords", []), bottom_margin=44, font_size=46)
+                    sub_style = str(cfg.get("subtitle_style", "box"))
+                    sub = build_subtitle_overlay((1920, 1080), sample_txt, shot.get("highlight_keywords", []), bottom_margin=44, font_size=46, style=sub_style)
                     if sub:
                         f16.paste(sub[0], sub[1], sub[0])
             previews_16x9.append(draw_ruler_grid(f16, btag))
@@ -1413,7 +1436,8 @@ def mode_preview(cfg: dict[str, Any], cfg_dir: Path, out_dir: Path) -> None:
                     cues = shot.get("cues", [])
                     sample_txt = cues[0]["text"] if cues else (split_caption_chunks(shot.get("narration", ""))[0] if shot.get("narration") else "")
                     if sample_txt:
-                        sub9 = build_subtitle_overlay((1080, 1920), sample_txt, shot.get("highlight_keywords", []), bottom_margin=240, font_size=48)
+                        sub_style = str(cfg.get("subtitle_style", "box"))
+                        sub9 = build_subtitle_overlay((1080, 1920), sample_txt, shot.get("highlight_keywords", []), bottom_margin=240, font_size=48, style=sub_style)
                         if sub9:
                             f916.paste(sub9[0], sub9[1], sub9[0])
                 previews_9x16.append(draw_ruler_grid(f916, btag))
@@ -1536,15 +1560,16 @@ def mode_render(
         if stype != "chapter":
             bm = 240 if aspect == "9x16" else 44
             fs = 48 if aspect != "16x9" else 46
+            sub_style = str(cfg.get("subtitle_style", "box"))
             cues = shot.get("cues")
             if cues:
                 for cue in cues:
-                    ov = build_subtitle_overlay((out_w, out_h), cue["text"], shot.get("highlight_keywords", []), bottom_margin=bm, font_size=fs)
+                    ov = build_subtitle_overlay((out_w, out_h), cue["text"], shot.get("highlight_keywords", []), bottom_margin=bm, font_size=fs, style=sub_style)
                     if ov:
                         sub_windows.append((float(cue["start"]), float(cue["end"]), ov))
             elif shot.get("narration"):
                 for t0, t1, ch in allocate_chunk_windows(split_caption_chunks(shot["narration"]), dur):
-                    ov = build_subtitle_overlay((out_w, out_h), ch, shot.get("highlight_keywords", []), bottom_margin=bm, font_size=fs)
+                    ov = build_subtitle_overlay((out_w, out_h), ch, shot.get("highlight_keywords", []), bottom_margin=bm, font_size=fs, style=sub_style)
                     if ov:
                         sub_windows.append((t0, t1, ov))
 
